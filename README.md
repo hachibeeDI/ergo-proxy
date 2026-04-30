@@ -60,8 +60,14 @@ type Query {
 
 ## モデル
 
-- Model ID: `gemma-2-2b-it-q4f16_1-MLC` (`src/llm/client.ts`)
-- 初回ロード時に WebLLM が重みをダウンロード・キャッシュします (数百MB〜)。
+UI のセレクタから以下のいずれかを選択できます (`src/llm/client.ts` の `MODELS`)。
+
+- `gemma-2-2b-it-q4f16_1-MLC` — Gemma 2 2B (デフォルト)
+- `Qwen3-1.7B-q4f16_1-MLC` — Qwen3 1.7B
+
+その他のメモ:
+
+- 初回ロード時に WebLLM が重みをダウンロード・キャッシュします (数百MB〜)。一度ロードしたモデルはモデル ID 単位でキャッシュされます。
 - `temperature: 0.1` / `max_tokens: 512` で JSON 安定性重視。
 - 戻りからは ```json``` フェンスや前後の余計な文字を `extractJson` で剥がしています。
 

@@ -2,7 +2,14 @@
   import type { MLCEngineInterface } from "@mlc-ai/web-llm";
   import { runQuery } from "./graphql/server";
   import { SCHEMA_SDL } from "./graphql/schema";
-  import { loadEngine, planQuery, planVisualization, type VizPlan } from "./llm/client";
+  import {
+    DEFAULT_MODEL_ID,
+    MODELS,
+    loadEngine,
+    planQuery,
+    planVisualization,
+    type VizPlan,
+  } from "./llm/client";
   import { isSpeechSupported, startSpeech, type SpeechSession } from "./speech";
   import Controls from "./lib/Controls.svelte";
   import Messages, { type Message, type Role } from "./lib/Messages.svelte";
@@ -18,12 +25,14 @@
   let textInput = $state("");
   let viz = $state<VizPlan | null>(null);
   let recording = $state(false);
+  let selectedModel = $state(DEFAULT_MODEL_ID);
 
   let speechSession: SpeechSession | null = null;
   const speechSupported = isSpeechSupported();
 
   const ready = $derived(engine !== null && !busy);
   const canLoad = $derived(engine === null && !busy);
+  const modelLocked = $derived(engine !== null || busy);
 
   function pushMessage(role: Role, text: string): void {
     messages = [...messages, { role, text }];
@@ -65,9 +74,10 @@
 
   async function handleLoad(): Promise<void> {
     busy = true;
-    setStatus("Gemma を読み込み中…");
+    const label = MODELS.find((m) => m.id === selectedModel)?.label ?? selectedModel;
+    setStatus(`${label} を読み込み中…`);
     try {
-      engine = await loadEngine((report) => {
+      engine = await loadEngine(selectedModel, (report) => {
         setStatus(`読み込み中: ${report.text}`);
       });
       setStatus("モデル準備完了。話すか入力してください。", "ready");
@@ -113,6 +123,9 @@
   </header>
 
   <Controls
+    models={MODELS}
+    bind:selectedModel
+    {modelLocked}
     {canLoad}
     {ready}
     {speechSupported}

@@ -10,7 +10,17 @@ import {
   buildVizUserMessage,
 } from "./prompts";
 
-const MODEL_ID = "gemma-2-2b-it-q4f16_1-MLC";
+export type ModelOption = {
+  id: string;
+  label: string;
+};
+
+export const MODELS: readonly ModelOption[] = [
+  { id: "gemma-2-2b-it-q4f16_1-MLC", label: "Gemma 2 2B (q4f16)" },
+  { id: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B (q4f16)" },
+];
+
+export const DEFAULT_MODEL_ID = MODELS[0].id;
 
 export type ProgressHandler = (report: InitProgressReport) => void;
 
@@ -28,15 +38,20 @@ export type VizPlan = {
   summary: string;
 };
 
-let enginePromise: Promise<MLCEngineInterface> | null = null;
+const engineCache = new Map<string, Promise<MLCEngineInterface>>();
 
-export function loadEngine(onProgress: ProgressHandler): Promise<MLCEngineInterface> {
-  if (enginePromise) return enginePromise;
+export function loadEngine(
+  modelId: string,
+  onProgress: ProgressHandler,
+): Promise<MLCEngineInterface> {
+  const cached = engineCache.get(modelId);
+  if (cached) return cached;
   const worker = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
-  enginePromise = CreateWebWorkerMLCEngine(worker, MODEL_ID, {
+  const promise = CreateWebWorkerMLCEngine(worker, modelId, {
     initProgressCallback: onProgress,
   });
-  return enginePromise;
+  engineCache.set(modelId, promise);
+  return promise;
 }
 
 function extractJson<T>(raw: string): T {
