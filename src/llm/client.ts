@@ -131,8 +131,15 @@ function extractJson<T>(raw: string, label: string): T {
   );
 }
 
-async function complete(engine: MLCEngineInterface, system: string, user: string): Promise<string> {
-  const reply = await engine.chat.completions.create({
+export type StreamHandler = (accumulated: string, delta: string) => void;
+
+async function completeStream(
+  engine: MLCEngineInterface,
+  system: string,
+  user: string,
+  onChunk?: StreamHandler,
+): Promise<string> {
+  const stream = await engine.chat.completions.create({
     messages: [
       { role: "system", content: system },
       { role: "user", content: user },
@@ -140,13 +147,29 @@ async function complete(engine: MLCEngineInterface, system: string, user: string
     temperature: 0.1,
     max_tokens: 1024,
     extra_body: { enable_thinking: false },
+    stream: true,
   });
-  const choice = reply.choices[0];
-  return choice?.message?.content ?? "";
+  let accumulated = "";
+  for await (const chunk of stream) {
+    const delta = chunk.choices?.[0]?.delta?.content ?? "";
+    if (!delta) continue;
+    accumulated += delta;
+    onChunk?.(accumulated, delta);
+  }
+  return accumulated;
 }
 
-export async function planQuery(engine: MLCEngineInterface, userRequest: string): Promise<QueryPlan> {
-  const raw = await complete(engine, SYSTEM_PROMPT_QUERY, buildQueryUserMessage(userRequest));
+export async function planQuery(
+  engine: MLCEngineInterface,
+  userRequest: string,
+  onChunk?: StreamHandler,
+): Promise<QueryPlan> {
+  const raw = await completeStream(
+    engine,
+    SYSTEM_PROMPT_QUERY,
+    buildQueryUserMessage(userRequest),
+    onChunk,
+  );
   console.debug("[ergo-proxy] planQuery raw reply:", raw);
   const plan = extractJson<QueryPlan>(raw, "planQuery");
   if (typeof plan.query !== "string" || !plan.query.trim()) {
@@ -195,8 +218,14 @@ export async function planVisualization(
   engine: MLCEngineInterface,
   userRequest: string,
   data: unknown,
+  onChunk?: StreamHandler,
 ): Promise<VizPlan> {
-  const raw = await complete(engine, SYSTEM_PROMPT_VIZ, buildVizUserMessage(userRequest, data));
+  const raw = await completeStream(
+    engine,
+    SYSTEM_PROMPT_VIZ,
+    buildVizUserMessage(userRequest, data),
+    onChunk,
+  );
   console.debug("[ergo-proxy] planVisualization raw reply:", raw);
   const plan = extractJson<Record<string, unknown>>(raw, "planVisualization");
   try {

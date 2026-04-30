@@ -1,6 +1,6 @@
 <script module lang="ts">
   export type Role = "user" | "assistant" | "system" | "query";
-  export type Message = { role: Role; text: string };
+  export type Message = { role: Role; text: string; streaming?: boolean };
 </script>
 
 <script lang="ts">
@@ -19,7 +19,9 @@
   <h2>会話</h2>
   <ol id="messages" bind:this={listEl}>
     {#each messages as m, i (i)}
-      <li class={m.role}>{m.text}</li>
+      <li class:streaming={m.streaming} class={m.role}>
+        {m.text}{#if m.streaming}<span class="cursor"></span>{/if}
+      </li>
     {/each}
   </ol>
 </div>

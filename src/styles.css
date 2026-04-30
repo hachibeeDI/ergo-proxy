@@ -139,6 +139,20 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-all
   white-space: pre-wrap;
 }
 
+#messages li.streaming .cursor {
+  display: inline-block;
+  width: 0.45rem;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to { visibility: hidden; }
+}
+
 #messages li.user { border-left-color: var(--accent); }
 #messages li.assistant { border-left-color: #b388ff; }
 #messages li.system { border-left-color: #888; color: var(--muted); font-size: 0.8rem; font-family: ui-monospace, monospace; }

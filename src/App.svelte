@@ -49,8 +49,16 @@
     });
   });
 
-  function pushMessage(role: Role, text: string): void {
-    messages = [...messages, { role, text }];
+  function pushMessage(role: Role, text: string, streaming = false): number {
+    messages = [...messages, { role, text, streaming }];
+    return messages.length - 1;
+  }
+
+  function updateMessage(index: number, text: string, streaming = false): void {
+    const next = messages[index];
+    if (!next) return;
+    next.text = text;
+    next.streaming = streaming;
   }
 
   function setStatus(text: string, kind: StatusKind = ""): void {
@@ -64,8 +72,11 @@
     pushMessage("user", userText);
     try {
       setStatus("LLM がクエリを生成中…");
-      const plan = await planQuery(engine, userText);
-      pushMessage("query", `# ${plan.rationale}\n${plan.query}`);
+      const queryIdx = pushMessage("query", "", true);
+      const plan = await planQuery(engine, userText, (acc) => {
+        updateMessage(queryIdx, acc, true);
+      });
+      updateMessage(queryIdx, `# ${plan.rationale}\n${plan.query}`, false);
 
       setStatus("GraphQL を実行中…");
       const result = await runQuery(plan.query);
@@ -75,8 +86,11 @@
       pushMessage("system", `← ${JSON.stringify(result.data).slice(0, 200)}`);
 
       setStatus("LLM が可視化を計画中…");
-      viz = await planVisualization(engine, userText, result.data);
-      pushMessage("assistant", viz.summary);
+      const vizIdx = pushMessage("assistant", "", true);
+      viz = await planVisualization(engine, userText, result.data, (acc) => {
+        updateMessage(vizIdx, acc, true);
+      });
+      updateMessage(vizIdx, viz.summary || "(no summary)", false);
       setStatus("完了", "ready");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
