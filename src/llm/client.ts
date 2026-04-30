@@ -7,10 +7,16 @@ import {
 } from "@mlc-ai/web-llm";
 import {
   SYSTEM_PROMPT_QUERY,
+  SYSTEM_PROMPT_TRANSFORM,
   SYSTEM_PROMPT_VIZ,
   buildQueryUserMessage,
+  buildTransformUserMessage,
   buildVizUserMessage,
 } from "./prompts";
+import { validateTransformPlan, type TransformPlan } from "./transform";
+
+export type { TransformPlan } from "./transform";
+export { applyTransform } from "./transform";
 
 export type ModelOption = {
   id: string;
@@ -213,6 +219,28 @@ function validateVizPlan(plan: Record<string, unknown>): VizPlan {
       return plan as VizPlan;
     default:
       throw new Error(`Unknown visualization kind: ${String(plan.kind)}`);
+  }
+}
+
+export async function planTransform(
+  engine: MLCEngineInterface,
+  userRequest: string,
+  data: unknown,
+  onChunk?: StreamHandler,
+): Promise<TransformPlan> {
+  const raw = await completeStream(
+    engine,
+    SYSTEM_PROMPT_TRANSFORM,
+    buildTransformUserMessage(userRequest, data),
+    onChunk,
+  );
+  console.debug("[ergo-proxy] planTransform raw reply:", raw);
+  const plan = extractJson<Record<string, unknown>>(raw, "planTransform");
+  try {
+    return validateTransformPlan(plan);
+  } catch (err) {
+    console.warn("[ergo-proxy] planTransform: validation failed", plan);
+    throw err;
   }
 }
 

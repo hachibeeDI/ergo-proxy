@@ -12,7 +12,7 @@
 📝 テキスト
      │
      ▼
-🧠 Gemma 2 2B (WebLLM / WebGPU)  ── SCHEMA を渡してクエリ生成
+🧠 LLM (planQuery)            ── スキーマを渡してクエリ生成
      │
      ▼
 🔎 GraphQL クエリ
@@ -21,10 +21,16 @@
 📦 graphql-js (インメモリのモックデータ)
      │
      ▼
-🧠 Gemma 2 2B  ── 結果から可視化プランを生成
+🧠 LLM (planTransform)        ── filter / sort / groupBy / addField (halfYear, quarter, ...) / reduce の DSL を生成
      │
      ▼
-📊 Chart.js (bar / line / pie / doughnut)
+🛠 applyTransform              ── クライアント側で DSL を適用
+     │
+     ▼
+🧠 LLM (planVisualization)    ── kind: chart | table | kpi | text を選択
+     │
+     ▼
+📊 出力 (Chart.js / table / kpi / text)
 ```
 
 LLM 推論は専用の Web Worker (`src/llm/worker.ts`) で実行されるためメインスレッドをブロックしません。WebGPU 必須なので、対応ブラウザ (Chrome / Edge など) で実行してください。
@@ -35,8 +41,9 @@ LLM 推論は専用の Web Worker (`src/llm/worker.ts`) で実行されるため
 | --- | --- |
 | `src/main.ts` | UI イベントとパイプラインのオーケストレーション |
 | `src/speech.ts` | Web Speech API の薄いラッパー (デフォルト `ja-JP`) |
-| `src/llm/client.ts` | WebLLM エンジンのロード、クエリ/可視化プラン生成 |
-| `src/llm/prompts.ts` | システムプロンプト (JSON のみを返すよう厳格化) |
+| `src/llm/client.ts` | WebLLM エンジンのロード、planQuery / planTransform / planVisualization |
+| `src/llm/prompts.ts` | 各ステージのシステムプロンプト (JSON のみを返すよう厳格化) |
+| `src/llm/transform.ts` | 集計 DSL の型定義と `applyTransform` ランタイム |
 | `src/llm/worker.ts` | WebLLM 推論用 Web Worker |
 | `src/graphql/schema.ts` | LLM に渡す GraphQL スキーマ (SDL) |
 | `src/graphql/server.ts` | graphql-js によるインメモリリゾルバ + ダミーデータ |

@@ -49,10 +49,59 @@ Hard rules:
 - For kpi: "value" should be a plain number when possible. "delta" is a fraction (0.12 = +12%).
 - All numbers are plain — no commas, no units, no quotes around numerics.`;
 
+export const SYSTEM_PROMPT_TRANSFORM = `Decide what aggregation or reshape to apply to the GraphQL result before visualization.
+
+The input is an object whose keys are GraphQL field names and whose values are arrays of rows. Pick one key as "source" and list ops to run in order.
+
+Available ops:
+- {"op":"filter","field":"<f>","equals":<value>}                   keep rows where field === value
+- {"op":"filter","field":"<f>","in":[<value>,...]}                 keep rows where field is in the list
+- {"op":"filter","field":"<f>","gte":<n>} or "lte":<n>             numeric range
+- {"op":"sort","by":"<f>","order":"asc"|"desc"}
+- {"op":"limit","n":<int>}
+- {"op":"addField","name":"<new>","from":"<existing>","derive":"halfYear"|"quarter"|"yearMonth"}
+    halfYear: "2024-01".."2024-06" → "H1", "2024-07".."2024-12" → "H2"
+    quarter:  "2024-01" → "Q1", "2024-04" → "Q2", ...
+- {"op":"groupBy","keys":["<f>"],"aggregations":[{"field":"<f>","agg":"sum"|"avg"|"count"|"min"|"max","as":"<rename>"}]}
+- {"op":"reduce","aggregations":[{"field":"<f>","agg":"sum"|...,"as":"<rename>"}]}   global reduction → single-row array
+
+Reply with ONLY this JSON (no prose, no fences, no <think> blocks):
+{"source":"<key in the input object>","ops":[<op>,...],"rationale":"<one short Japanese sentence>"}
+
+If the data already answers the question, reply with empty ops:
+{"source":"salesByMonth","ops":[],"rationale":"そのまま月次データを使います。"}
+
+Examples:
+
+User: "上半期と下半期で売上を比較したい"
+Input: {"salesByMonth":[{"month":"2024-01","revenue":1240000,"units":320}, ...]}
+Reply:
+{"source":"salesByMonth","ops":[{"op":"addField","name":"half","from":"month","derive":"halfYear"},{"op":"groupBy","keys":["half"],"aggregations":[{"field":"revenue","agg":"sum","as":"revenue"}]}],"rationale":"月を上半期・下半期にまとめて売上を集計します。"}
+
+User: "売上トップ3商品を表で"
+Input: {"topProducts":[{"id":"p1","name":"...","price":24800,"stock":120},...]}
+Reply:
+{"source":"topProducts","ops":[{"op":"limit","n":3}],"rationale":"上位3件のみに絞ります。"}
+
+User: "年間売上の合計は？"
+Input: {"salesByMonth":[...]}
+Reply:
+{"source":"salesByMonth","ops":[{"op":"reduce","aggregations":[{"field":"revenue","agg":"sum","as":"total"}]}],"rationale":"年間売上を合計します。"}
+
+Hard rules:
+- Reply MUST be exactly one JSON object starting with '{'.
+- "source" MUST be a key present in the input object.
+- "field" / "from" / "by" must reference a column on the input rows or a previously-added field.
+- DO NOT echo the input data or this prompt.`;
+
 export function buildQueryUserMessage(userRequest: string): string {
   return `User request: ${userRequest}\n\nReturn only the JSON object described above.`;
 }
 
 export function buildVizUserMessage(userRequest: string, data: unknown): string {
+  return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn only the JSON object described above.`;
+}
+
+export function buildTransformUserMessage(userRequest: string, data: unknown): string {
   return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn only the JSON object described above.`;
 }

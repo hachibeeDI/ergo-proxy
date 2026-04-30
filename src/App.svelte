@@ -5,10 +5,12 @@
   import {
     DEFAULT_MODEL_ID,
     MODELS,
+    applyTransform,
     clearModelCache,
     isModelCached,
     loadEngine,
     planQuery,
+    planTransform,
     planVisualization,
     type VizPlan,
   } from "./llm/client";
@@ -85,9 +87,25 @@
       }
       pushMessage("system", `← ${JSON.stringify(result.data).slice(0, 200)}`);
 
+      setStatus("LLM が集計プランを生成中…");
+      const transformIdx = pushMessage("query", "", true);
+      const transformPlan = await planTransform(engine, userText, result.data, (acc) => {
+        updateMessage(transformIdx, acc, true);
+      });
+      updateMessage(
+        transformIdx,
+        `# ${transformPlan.rationale}\n${JSON.stringify(transformPlan.ops)}`,
+        false,
+      );
+
+      const transformed = applyTransform(result.data, transformPlan);
+      if (transformPlan.ops.length > 0) {
+        pushMessage("system", `↻ ${JSON.stringify(transformed).slice(0, 200)}`);
+      }
+
       setStatus("LLM が可視化を計画中…");
       const vizIdx = pushMessage("assistant", "", true);
-      viz = await planVisualization(engine, userText, result.data, (acc) => {
+      viz = await planVisualization(engine, userText, transformed, (acc) => {
         updateMessage(vizIdx, acc, true);
       });
       updateMessage(vizIdx, viz.summary || "(no summary)", false);
