@@ -20,38 +20,13 @@ Hard rules:
 - Default year is 2024 if the user does not specify one.
 - Request only the fields needed to answer the question.`;
 
-export const SYSTEM_PROMPT_VIZ = `Decide how to present the data returned by a GraphQL query for the user.
+export const SYSTEM_PROMPT_TRANSFORM = `Decide what aggregation or reshape to apply before visualization. You DO NOT see the data values; reason from the user request and the GraphQL query that was generated.
 
-Pick exactly ONE of four output kinds, then reply with a single JSON object using that kind's shape.
+Schema (for field names and types):
 
-Choose the kind:
-- "chart" — time-series, category comparison, or share-of-total. Default for "見せて" / "グラフで".
-- "table" — ranked or list-shaped answers ("トップN", "一覧", "比較表").
-- "kpi"   — a single headline number ("〜はいくら？", "合計は？").
-- "text"  — explanatory answers where no visualization is needed.
-
-Shapes (reply MUST start with '{' and be exactly one of these):
-- {"kind":"chart","chart":{"type":"bar"|"line"|"pie"|"doughnut","labels":[string,...],"datasets":[{"label":string,"data":[number,...]}]},"summary":"<2-3 Japanese sentences>"}
-- {"kind":"table","columns":[string,...],"rows":[[string|number,...],...],"summary":"<...>"}
-- {"kind":"kpi","value":<number>,"label":"<short Japanese label>","delta":<number, optional, fraction not percent>,"summary":"<...>"}
-- {"kind":"text","summary":"<...>"}
-
-Examples:
-- "2024年の月別売上をグラフで" → {"kind":"chart","chart":{"type":"line","labels":["2024-01","2024-02"],"datasets":[{"label":"revenue","data":[1240000,1080000]}]},"summary":"2月に一旦落ち込んでいます。"}
-- "売上トップ3商品を表で" → {"kind":"table","columns":["順位","商品","売上"],"rows":[[1,"Pulse Smartwatch",2388000],[2,"Glide E-Scooter",1796000]],"summary":"上位2件で全体の半分以上を占めます。"}
-- "12月の売上は？" → {"kind":"kpi","value":2980000,"label":"2024年12月 売上","delta":0.674,"summary":"前月比+67%で年間最高でした。"}
-- "なぜ12月だけ伸びてるの？" → {"kind":"text","summary":"年末商戦の影響で12月は他月より高くなる傾向にあります。"}
-
-Hard rules:
-- Reply MUST be exactly ONE JSON object starting with '{'. No prose, no markdown fences, no <think> blocks.
-- DO NOT echo the GraphQL result or this prompt.
-- For chart: labels.length MUST equal each datasets[*].data.length.
-- For kpi: "value" should be a plain number when possible. "delta" is a fraction (0.12 = +12%).
-- All numbers are plain — no commas, no units, no quotes around numerics.`;
-
-export const SYSTEM_PROMPT_TRANSFORM = `Decide what aggregation or reshape to apply to the GraphQL result before visualization.
-
-The input is an object whose keys are GraphQL field names and whose values are arrays of rows. Pick one key as "source" and list ops to run in order.
+\`\`\`graphql
+${SCHEMA_SDL}
+\`\`\`
 
 Available ops:
 - {"op":"filter","field":"<f>","equals":<value>}                   keep rows where field === value
@@ -66,7 +41,7 @@ Available ops:
 - {"op":"reduce","aggregations":[{"field":"<f>","agg":"sum"|...,"as":"<rename>"}]}   global reduction → single-row array
 
 Reply with ONLY this JSON (no prose, no fences, no <think> blocks):
-{"source":"<key in the input object>","ops":[<op>,...],"rationale":"<one short Japanese sentence>"}
+{"source":"<top-level field of the GraphQL query>","ops":[<op>,...],"rationale":"<one short Japanese sentence>"}
 
 If the data already answers the question, reply with empty ops:
 {"source":"salesByMonth","ops":[],"rationale":"そのまま月次データを使います。"}
@@ -74,34 +49,79 @@ If the data already answers the question, reply with empty ops:
 Examples:
 
 User: "上半期と下半期で売上を比較したい"
-Input: {"salesByMonth":[{"month":"2024-01","revenue":1240000,"units":320}, ...]}
+GraphQL query: query { salesByMonth(year: 2024) { month revenue units } }
 Reply:
 {"source":"salesByMonth","ops":[{"op":"addField","name":"half","from":"month","derive":"halfYear"},{"op":"groupBy","keys":["half"],"aggregations":[{"field":"revenue","agg":"sum","as":"revenue"}]}],"rationale":"月を上半期・下半期にまとめて売上を集計します。"}
 
 User: "売上トップ3商品を表で"
-Input: {"topProducts":[{"id":"p1","name":"...","price":24800,"stock":120},...]}
+GraphQL query: query { topProducts(by: "revenue", limit: 5) { id name category price stock } }
 Reply:
 {"source":"topProducts","ops":[{"op":"limit","n":3}],"rationale":"上位3件のみに絞ります。"}
 
 User: "年間売上の合計は？"
-Input: {"salesByMonth":[...]}
+GraphQL query: query { salesByMonth(year: 2024) { revenue } }
 Reply:
 {"source":"salesByMonth","ops":[{"op":"reduce","aggregations":[{"field":"revenue","agg":"sum","as":"total"}]}],"rationale":"年間売上を合計します。"}
 
 Hard rules:
 - Reply MUST be exactly one JSON object starting with '{'.
-- "source" MUST be a key present in the input object.
-- "field" / "from" / "by" must reference a column on the input rows or a previously-added field.
-- DO NOT echo the input data or this prompt.`;
+- "source" MUST be the top-level Query field used in the GraphQL query.
+- "field" / "from" / "by" must be a column name selected by the GraphQL query, or a name introduced earlier in this ops list (addField name, groupBy aggregations.as, reduce aggregations.as).
+- DO NOT reference any data values; act on field names only.`;
+
+export const SYSTEM_PROMPT_VIZ = `Decide how to display the data. You DO NOT see the data; only its shape — the GraphQL query and the transform plan tell you which fields will be available.
+
+Pick one of four output kinds. Reply with a single JSON object using that kind's spec. NO concrete labels or numeric values — only field names and chart settings.
+
+Spec per kind:
+- {"kind":"chart","chartType":"bar"|"line"|"pie"|"doughnut","source":"<top-level field>","labelField":"<field used as labels>","valueFields":["<numeric field>",...],"summary":"<2-3 Japanese sentences>"}
+- {"kind":"table","source":"<top-level field>","columns":["<field>",...],"columnLabels":["<Japanese label>",...],"summary":"<...>"}
+- {"kind":"kpi","source":"<top-level field, single-row after transform>","valueField":"<numeric field>","label":"<Japanese label>","deltaField":"<optional fraction field>","summary":"<...>"}
+- {"kind":"text","summary":"<...>"}
+
+Examples:
+
+User: "2024年の月別売上をグラフで"
+GraphQL query: query { salesByMonth(year: 2024) { month revenue units } }
+Transform plan: {"source":"salesByMonth","ops":[]}
+Reply:
+{"kind":"chart","chartType":"line","source":"salesByMonth","labelField":"month","valueFields":["revenue"],"summary":"2024年の月別売上の推移を折れ線で示します。"}
+
+User: "売上トップ3商品を表で"
+GraphQL query: query { topProducts(by: "revenue", limit: 5) { name category price } }
+Transform plan: {"source":"topProducts","ops":[{"op":"limit","n":3}]}
+Reply:
+{"kind":"table","source":"topProducts","columns":["name","category","price"],"columnLabels":["商品名","カテゴリ","価格"],"summary":"売上トップ3商品を一覧で表示します。"}
+
+User: "年間売上の合計は？"
+GraphQL query: query { salesByMonth(year: 2024) { revenue } }
+Transform plan: {"source":"salesByMonth","ops":[{"op":"reduce","aggregations":[{"field":"revenue","agg":"sum","as":"total"}]}]}
+Reply:
+{"kind":"kpi","source":"salesByMonth","valueField":"total","label":"2024年 売上合計","summary":"年間の総売上を表示します。"}
+
+User: "なぜ12月だけ伸びてるの？"
+Reply:
+{"kind":"text","summary":"年末商戦の影響で12月は他月より高くなる傾向があります。"}
+
+Hard rules:
+- Reply MUST be exactly one JSON object starting with '{'.
+- DO NOT include literal labels (e.g. ["2024-01",...]) or data arrays. Only field names.
+- Field names MUST come from the GraphQL query's selection set OR from transform-introduced names (addField name / groupBy keys & aggregations.as / reduce aggregations.as). Do not invent fields.
+- For chart: each entry of "valueFields" must be a numeric field on the post-transform rows.
+- For kpi: "source" should resolve to a single-row array (a reduce/limit-1/filter result).`;
 
 export function buildQueryUserMessage(userRequest: string): string {
   return `User request: ${userRequest}\n\nReturn only the JSON object described above.`;
 }
 
-export function buildVizUserMessage(userRequest: string, data: unknown): string {
-  return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn only the JSON object described above.`;
+export function buildTransformUserMessage(userRequest: string, queryString: string): string {
+  return `User request: ${userRequest}\n\nGraphQL query:\n${queryString}\n\nReturn only the JSON object described above.`;
 }
 
-export function buildTransformUserMessage(userRequest: string, data: unknown): string {
-  return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn only the JSON object described above.`;
+export function buildVizUserMessage(
+  userRequest: string,
+  queryString: string,
+  transformPlanJson: string,
+): string {
+  return `User request: ${userRequest}\n\nGraphQL query:\n${queryString}\n\nTransform plan:\n${transformPlanJson}\n\nReturn only the JSON object described above.`;
 }

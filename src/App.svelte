@@ -9,6 +9,7 @@
     clearModelCache,
     isModelCached,
     loadEngine,
+    materializeViz,
     planQuery,
     planTransform,
     planVisualization,
@@ -84,7 +85,7 @@
 
       setStatus("LLM が集計プランを生成中…");
       const transformIdx = pushMessage("query", "", true);
-      const transformPlan = await planTransform(engine, userText, result.data, (acc) => {
+      const transformPlan = await planTransform(engine, userText, plan.query, (acc) => {
         updateMessage(transformIdx, acc, true);
       });
       updateMessage(
@@ -100,9 +101,16 @@
 
       setStatus("LLM が可視化を計画中…");
       const vizIdx = pushMessage("assistant", "", true);
-      viz = await planVisualization(engine, userText, transformed, (acc) => {
-        updateMessage(vizIdx, acc, true);
-      });
+      const vizSpec = await planVisualization(
+        engine,
+        userText,
+        plan.query,
+        transformPlan,
+        (acc) => {
+          updateMessage(vizIdx, acc, true);
+        },
+      );
+      viz = materializeViz(vizSpec, transformed);
       updateMessage(vizIdx, viz.summary || "(no summary)", false);
       setStatus("完了", "ready");
     } catch (err) {

@@ -18,13 +18,16 @@
 📦 graphql-js (インメモリのモックデータ)
      │
      ▼
-🧠 LLM (planTransform)        ── filter / sort / groupBy / addField (halfYear, quarter, ...) / reduce の DSL を生成
+🧠 LLM (planTransform)        ── filter / sort / groupBy / addField (halfYear, quarter, ...) / reduce の DSL を生成 (データは見せない)
      │
      ▼
 🛠 applyTransform              ── クライアント側で DSL を適用
      │
      ▼
-🧠 LLM (planVisualization)    ── kind: chart | table | kpi | text を選択
+🧠 LLM (planVisualization)    ── kind と参照フィールド名のみ出力 (データは見せない)
+     │
+     ▼
+🛠 materializeViz              ── spec + transformed data → 確定的に labels / values を埋める
      │
      ▼
 📊 出力 (Chart.js / table / kpi / text)
@@ -103,14 +106,16 @@ ops が空配列のときは素通しなので、追加集計が不要な質問�
 
 ## 出力形式 (planVisualization)
 
-可視化プランはタグ付きユニオンになっており、LLM が質問のニュアンスから kind を選びます。
+可視化プランはタグ付きユニオンになっており、LLM が質問のニュアンスから kind を選びます。LLM はデータを見ず、フィールド名と表示設定だけを `VizSpec` として返します。実際の labels / values は、クライアント側の `materializeViz` が変換後データから引き出して `VizPlan` を組み立てます (`src/llm/client.ts`)。
 
-| `kind` | レンダラ | 想定用途 |
-| --- | --- | --- |
-| `chart` | `ChartCard` (Chart.js) | 時系列・カテゴリ比較・構成比 |
-| `table` | `TableCard` | ランキング / 一覧 |
-| `kpi` | `KpiCard` | 単一の見出し数値 (delta は前期比などのオプション) |
-| `text` | テキストカード | 可視化不要の説明・解釈 |
+| `kind` | LLM が返す主なフィールド | レンダラ | 想定用途 |
+| --- | --- | --- | --- |
+| `chart` | `chartType`, `source`, `labelField`, `valueFields[]` | `ChartCard` (Chart.js) | 時系列・カテゴリ比較・構成比 |
+| `table` | `source`, `columns[]`, `columnLabels[]?` | `TableCard` | ランキング / 一覧 |
+| `kpi` | `source`, `valueField`, `label`, `deltaField?` | `KpiCard` | 単一の見出し数値 |
+| `text` | `summary` のみ | テキストカード | 可視化不要の説明・解釈 |
+
+データ値は LLM のプロンプトに一切載らないため、コンテキスト消費は (ユーザー質問 + 生成済 GraphQL クエリ + 集計プラン JSON) でほぼ一定です。
 
 ## モデル
 
