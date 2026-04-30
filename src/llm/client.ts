@@ -63,32 +63,65 @@ export function clearModelCache(modelId: string): Promise<void> {
   return deleteModelAllInfoInCache(modelId);
 }
 
+function sliceBalancedObject(text: string, start: number): string | null {
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (inString) {
+      if (c === "\\") escape = true;
+      else if (c === '"') inString = false;
+      continue;
+    }
+    if (c === '"') inString = true;
+    else if (c === "{") depth++;
+    else if (c === "}") {
+      depth--;
+      if (depth === 0) return text.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
 function extractJson<T>(raw: string, label: string): T {
   const stripped = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const fenced = stripped.match(/```(?:json)?\s*([\s\S]*?)```/);
   const candidate = fenced ? fenced[1] : stripped;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end === -1 || end < start) {
-    console.group(`[ergo-proxy] ${label}: no JSON object found in LLM reply`);
-    console.log("raw:", raw);
-    console.log("stripped:", stripped);
-    console.groupEnd();
-    throw new Error(`LLM did not return JSON. Got: ${raw.slice(0, 200)}`);
+
+  const attempts: string[] = [];
+  let lastError: unknown = null;
+  // Anchor on `{"` (or `{` followed by whitespace + `"`) so GraphQL SDL braces
+  // like `type Product { id: ID! ... }` are skipped automatically.
+  const pattern = /\{\s*"/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(candidate)) !== null) {
+    const slice = sliceBalancedObject(candidate, match.index);
+    if (!slice) continue;
+    attempts.push(slice);
+    try {
+      return JSON.parse(slice) as T;
+    } catch (err) {
+      lastError = err;
+    }
   }
-  const slice = candidate.slice(start, end + 1);
-  try {
-    return JSON.parse(slice) as T;
-  } catch (err) {
-    console.group(`[ergo-proxy] ${label}: JSON.parse failed`);
-    console.log("raw:", raw);
-    console.log("stripped:", stripped);
-    console.log("candidate:", candidate);
-    console.log("slice passed to JSON.parse:", slice);
-    console.error(err);
-    console.groupEnd();
-    throw err;
-  }
+
+  console.group(`[ergo-proxy] ${label}: could not extract JSON from LLM reply`);
+  console.log("raw:", raw);
+  console.log("stripped:", stripped);
+  console.log("candidate:", candidate);
+  console.log(`attempts (${attempts.length}):`, attempts);
+  if (lastError) console.error("last parse error:", lastError);
+  console.groupEnd();
+  throw new Error(
+    attempts.length > 0
+      ? `LLM JSON parse failed after ${attempts.length} attempt(s): ${(lastError as Error)?.message ?? "unknown"}`
+      : `LLM did not return a JSON object starting with '{"...'. Got: ${raw.slice(0, 200)}`,
+  );
 }
 
 async function complete(engine: MLCEngineInterface, system: string, user: string): Promise<string> {
