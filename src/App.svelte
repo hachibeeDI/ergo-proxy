@@ -16,6 +16,7 @@
     type VizPlan,
   } from "./llm/client";
   import Controls from "./lib/Controls.svelte";
+  import InputBar from "./lib/InputBar.svelte";
   import Messages, { type Message, type Role } from "./lib/Messages.svelte";
   import OutputCard from "./lib/OutputCard.svelte";
   import CacheStatus from "./lib/CacheStatus.svelte";
@@ -175,13 +176,12 @@
     bind:selectedModel
     {modelLocked}
     {canLoad}
-    {ready}
-    bind:text={textInput}
     onLoad={handleLoad}
-    onSend={handleSend}
   />
 
   <CacheStatus modelLabel={selectedLabel} {cached} {busy} onClear={handleClearCache} />
+
+  <InputBar {ready} bind:text={textInput} onSend={handleSend} />
 
   <section class="output">
     <Messages {messages} />

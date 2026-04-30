@@ -56,8 +56,15 @@ header h1 {
 .status.error { color: #ff7a7a; }
 
 .controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+
+.input-bar {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
+  grid-template-columns: 1fr auto;
   gap: 0.5rem;
   align-items: stretch;
 }
@@ -87,8 +94,6 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-all
 
 @media (max-width: 800px) {
   .output { grid-template-columns: 1fr; }
-  .controls { grid-template-columns: 1fr 1fr; }
-  .controls input { grid-column: 1 / -1; }
 }
 
 .card {

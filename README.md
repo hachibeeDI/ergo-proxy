@@ -48,7 +48,8 @@ LLM 推論は専用の Web Worker (`src/llm/worker.ts`) で実行されるため
 | `src/graphql/schema.ts` | LLM に渡す GraphQL スキーマ (SDL) |
 | `src/graphql/server.ts` | graphql-js によるインメモリリゾルバ + ダミーデータ |
 | `src/chart.ts` | Chart.js のセットアップとレンダリング (`renderChart`) |
-| `src/lib/Controls.svelte` | モデル選択 / ロード / テキスト入力 / 送信 |
+| `src/lib/Controls.svelte` | モデル選択 / モデルロード |
+| `src/lib/InputBar.svelte` | 質問入力 / 送信。CacheStatus の直下に配置 |
 | `src/lib/CacheStatus.svelte` | モデル重みのキャッシュ状況表示と削除ボタン |
 | `src/lib/Messages.svelte` | 会話ログ。ストリーミング中はカーソルを点滅表示 |
 | `src/lib/OutputCard.svelte` | `viz.kind` で ChartCard / TableCard / KpiCard / text に dispatch |
