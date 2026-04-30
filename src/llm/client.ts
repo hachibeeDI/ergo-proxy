@@ -18,6 +18,7 @@ export type ModelOption = {
 export const MODELS: readonly ModelOption[] = [
   { id: "gemma-2-2b-it-q4f16_1-MLC", label: "Gemma 2 2B (q4f16)" },
   { id: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B (q4f16)" },
+  { id: "Qwen3.5-2B-q4f16_1-MLC", label: "Qwen3.5 2B (q4f16)" },
 ];
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;

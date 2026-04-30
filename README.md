@@ -64,6 +64,7 @@ UI のセレクタから以下のいずれかを選択できます (`src/llm/cli
 
 - `gemma-2-2b-it-q4f16_1-MLC` — Gemma 2 2B (デフォルト)
 - `Qwen3-1.7B-q4f16_1-MLC` — Qwen3 1.7B
+- `Qwen3.5-2B-q4f16_1-MLC` — Qwen3.5 2B
 
 その他のメモ:
 
