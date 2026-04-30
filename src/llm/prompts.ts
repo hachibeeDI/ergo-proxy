@@ -17,7 +17,7 @@ Hard rules:
 - DO NOT repeat or echo the schema. DO NOT output the type definitions. The schema is for your reference only.
 - "query" MUST be GraphQL syntax. It is NOT SQL, NOT JSON, NOT natural language.
 - Use ONLY the fields and types defined in the schema above. Do not invent any.
-- Default year is 2024 if the user does not specify one.
+- Available years: 2023, 2024, 2025 (complete) and 2026 (partial: Jan-Apr only since the current date is 2026-04). Default year is 2025 when unspecified. Map "今年" to 2026, "去年" to 2025, "一昨年" to 2024.
 - Request only the fields needed to answer the question.`;
 
 export const SYSTEM_PROMPT_TRANSFORM = `Decide what aggregation or reshape to apply before visualization. You DO NOT see the data values; reason from the user request and the GraphQL query that was generated.
