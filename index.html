@@ -4,40 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ergo Proxy — Voice → GraphQL → Chart</title>
-    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
-    <main id="app">
-      <header>
-        <h1>Ergo Proxy</h1>
-        <p class="tagline">Speak → Gemma decides → GraphQL → Chart</p>
-        <div id="status" class="status">モデルを読み込んでいません</div>
-      </header>
-
-      <section class="controls">
-        <button id="load-model" type="button">モデルをロード</button>
-        <button id="mic" type="button" disabled>🎙 話す</button>
-        <input id="text-input" type="text" placeholder="テキストでも質問できます (例: 2024年の月別売上をグラフで)" disabled />
-        <button id="send" type="button" disabled>送信</button>
-      </section>
-
-      <section class="output">
-        <div id="transcript" class="card">
-          <h2>会話</h2>
-          <ol id="messages"></ol>
-        </div>
-        <div id="chart-card" class="card chart-card">
-          <h2>可視化</h2>
-          <canvas id="chart"></canvas>
-          <pre id="chart-summary"></pre>
-        </div>
-      </section>
-
-      <details class="schema-details">
-        <summary>GraphQL Schema (LLM へ渡している内容)</summary>
-        <pre id="schema-display"></pre>
-      </details>
-    </main>
+    <div id="root"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
