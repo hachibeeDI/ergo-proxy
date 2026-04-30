@@ -57,7 +57,7 @@ header h1 {
 
 .controls {
   display: grid;
-  grid-template-columns: auto auto auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   gap: 0.5rem;
   align-items: stretch;
 }
@@ -78,17 +78,6 @@ button {
 
 button:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
 button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-allowed; }
-
-#mic.recording {
-  border-color: #ff7a7a;
-  color: #ff7a7a;
-  animation: pulse 1.2s infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 122, 122, 0.4); }
-  50% { box-shadow: 0 0 0 6px rgba(255, 122, 122, 0); }
-}
 
 .output {
   display: grid;

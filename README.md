@@ -1,15 +1,12 @@
 # Ergo Proxy
 
-ブラウザ完結型の **Voice → LLM → GraphQL → Transform → Visualization** パイプライン。
-マイクで話しかけると、ブラウザ内で動く Qwen3.5 が「GraphQL クエリ生成」「集計プラン生成」「可視化プラン生成」の 3 段を順にこなし、用途に応じて chart / table / kpi / text のいずれかで結果を表示します。サーバー送信は一切なく、推論もデータも全てクライアント側で完結します。
+ブラウザ完結型の **Text → LLM → GraphQL → Transform → Visualization** パイプライン。
+質問を入力すると、ブラウザ内で動く Qwen3.5 が「GraphQL クエリ生成」「集計プラン生成」「可視化プラン生成」の 3 段を順にこなし、用途に応じて chart / table / kpi / text のいずれかで結果を表示します。サーバー送信は一切なく、推論もデータも全てクライアント側で完結します。
 
 ## 仕組み
 
 ```
-🎙 音声 (Web Speech API)
-     │
-     ▼
-📝 テキスト
+📝 テキスト入力
      │
      ▼
 🧠 LLM (planQuery)            ── スキーマを渡してクエリ生成
@@ -41,7 +38,6 @@ LLM 推論は専用の Web Worker (`src/llm/worker.ts`) で実行されるため
 | --- | --- |
 | `src/main.ts` | Svelte アプリのマウントポイント |
 | `src/App.svelte` | 状態管理とパイプラインのオーケストレーション (runes ベース) |
-| `src/speech.ts` | Web Speech API の薄いラッパー (デフォルト `ja-JP`) |
 | `src/llm/client.ts` | WebLLM エンジンのロード、planQuery / planTransform / planVisualization、ストリーミング、キャッシュ操作 |
 | `src/llm/prompts.ts` | 各ステージのシステムプロンプト (JSON のみを返すよう厳格化) |
 | `src/llm/transform.ts` | 集計 DSL の型定義と `applyTransform` ランタイム |
@@ -49,7 +45,7 @@ LLM 推論は専用の Web Worker (`src/llm/worker.ts`) で実行されるため
 | `src/graphql/schema.ts` | LLM に渡す GraphQL スキーマ (SDL) |
 | `src/graphql/server.ts` | graphql-js によるインメモリリゾルバ + ダミーデータ |
 | `src/chart.ts` | Chart.js のセットアップとレンダリング (`renderChart`) |
-| `src/lib/Controls.svelte` | モデル選択 / ロード / マイク / テキスト入力 |
+| `src/lib/Controls.svelte` | モデル選択 / ロード / テキスト入力 / 送信 |
 | `src/lib/CacheStatus.svelte` | モデル重みのキャッシュ状況表示と削除ボタン |
 | `src/lib/Messages.svelte` | 会話ログ。ストリーミング中はカーソルを点滅表示 |
 | `src/lib/OutputCard.svelte` | `viz.kind` で ChartCard / TableCard / KpiCard / text に dispatch |
@@ -148,7 +144,7 @@ npm run preview
 ## 使い方
 
 1. ブラウザで開いて、必要に応じて使うモデルを選び「モデルをロード」を押す (初回はダウンロード待ち、2 回目以降は Cache Storage から即時)。
-2. ロード完了後、`🎙 話す` か入力欄から日本語/英語で質問する。会話ログに `planQuery` → GraphQL の戻り → `planTransform` → 集計後の戻り → `planVisualization` の順で生成中トークンがストリーミング表示され、最終的に右側カードに結果が描画される。
+2. ロード完了後、入力欄から日本語/英語で質問して `Enter` または「送信」。会話ログに `planQuery` → GraphQL の戻り → `planTransform` → 集計後の戻り → `planVisualization` の順で生成中トークンがストリーミング表示され、最終的に右側カードに結果が描画される。
 3. 質問例:
    - **chart**: 「2024年の月別売上をグラフで」「カテゴリ別の売上構成を円グラフで」
    - **table**: 「売上トップ3の商品を表で」「地域別売上を一覧で」
@@ -157,7 +153,6 @@ npm run preview
 
 ## 制限事項
 
-- 音声認識は Web Speech API 依存 (Chrome 系推奨)。
 - WebGPU 非対応ブラウザでは WebLLM の初期化に失敗する。
 - 0.8B モデルはロードと推論が速い反面、JSON 形式や DSL の制約から外れやすい (例: 円グラフ指定でも line を返す、ops の field 名を間違える)。安定動作には 2B 推奨。
 - 集計 DSL は意図的に小さく抑えており、任意式の評価や複数ソースの join は行いません。`derive` も `halfYear` / `quarter` / `yearMonth` の 3 種のみ。

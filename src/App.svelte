@@ -14,7 +14,6 @@
     planVisualization,
     type VizPlan,
   } from "./llm/client";
-  import { isSpeechSupported, startSpeech, type SpeechSession } from "./speech";
   import Controls from "./lib/Controls.svelte";
   import Messages, { type Message, type Role } from "./lib/Messages.svelte";
   import OutputCard from "./lib/OutputCard.svelte";
@@ -29,12 +28,8 @@
   let messages = $state<Message[]>([]);
   let textInput = $state("");
   let viz = $state<VizPlan | null>(null);
-  let recording = $state(false);
   let selectedModel = $state(DEFAULT_MODEL_ID);
   let cached = $state<boolean | null>(null);
-
-  let speechSession: SpeechSession | null = null;
-  const speechSupported = isSpeechSupported();
 
   const ready = $derived(engine !== null && !busy);
   const canLoad = $derived(engine === null && !busy);
@@ -127,7 +122,7 @@
         setStatus(`読み込み中: ${report.text}`);
       });
       cached = true;
-      setStatus("モデル準備完了。話すか入力してください。", "ready");
+      setStatus("モデル準備完了。質問を入力してください。", "ready");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setStatus(`読み込み失敗: ${message}`, "error");
@@ -158,30 +153,12 @@
     textInput = "";
     void handleRequest(text);
   }
-
-  function handleMic(): void {
-    if (speechSession) {
-      speechSession.stop();
-      return;
-    }
-    recording = true;
-    setStatus("聞いています…");
-    speechSession = startSpeech({
-      onPartial: (text) => setStatus(`聞き取り中: ${text}`),
-      onFinal: (text) => void handleRequest(text),
-      onError: (msg) => setStatus(msg, "error"),
-      onEnd: () => {
-        speechSession = null;
-        recording = false;
-      },
-    });
-  }
 </script>
 
 <main id="app">
   <header>
     <h1>Ergo Proxy</h1>
-    <p class="tagline">Speak → LLM decides → GraphQL → Chart</p>
+    <p class="tagline">Text → LLM (query / transform / viz) → GraphQL → Output</p>
     <div class="status {statusKind}">{status}</div>
   </header>
 
@@ -191,11 +168,8 @@
     {modelLocked}
     {canLoad}
     {ready}
-    {speechSupported}
-    {recording}
     bind:text={textInput}
     onLoad={handleLoad}
-    onMic={handleMic}
     onSend={handleSend}
   />
 
