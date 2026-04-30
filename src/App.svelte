@@ -15,7 +15,7 @@
   import { isSpeechSupported, startSpeech, type SpeechSession } from "./speech";
   import Controls from "./lib/Controls.svelte";
   import Messages, { type Message, type Role } from "./lib/Messages.svelte";
-  import ChartCard from "./lib/ChartCard.svelte";
+  import OutputCard from "./lib/OutputCard.svelte";
   import CacheStatus from "./lib/CacheStatus.svelte";
 
   type StatusKind = "" | "ready" | "error";
@@ -171,7 +171,7 @@
 
   <section class="output">
     <Messages {messages} />
-    <ChartCard {viz} />
+    <OutputCard {viz} />
   </section>
 
   <details class="schema-details">

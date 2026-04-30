@@ -30,14 +30,17 @@ export type QueryPlan = {
   rationale: string;
 };
 
-export type VizPlan = {
-  chart: {
-    type: "bar" | "line" | "pie" | "doughnut";
-    labels: string[];
-    datasets: { label: string; data: number[] }[];
-  };
-  summary: string;
+export type ChartSpec = {
+  type: "bar" | "line" | "pie" | "doughnut";
+  labels: string[];
+  datasets: { label: string; data: number[] }[];
 };
+
+export type VizPlan =
+  | { kind: "chart"; chart: ChartSpec; summary: string }
+  | { kind: "table"; columns: string[]; rows: (string | number)[][]; summary: string }
+  | { kind: "kpi"; value: number | string; label: string; delta?: number; summary: string }
+  | { kind: "text"; summary: string };
 
 const engineCache = new Map<string, Promise<MLCEngineInterface>>();
 
@@ -89,7 +92,11 @@ function sliceBalancedObject(text: string, start: number): string | null {
 }
 
 function extractJson<T>(raw: string, label: string): T {
-  const stripped = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  // Strip closed <think>...</think> blocks first, then any unclosed <think>... tail.
+  const stripped = raw
+    .replace(/<think>[\s\S]*?<\/think>/gi, "")
+    .replace(/<think>[\s\S]*$/i, "")
+    .trim();
   const fenced = stripped.match(/```(?:json)?\s*([\s\S]*?)```/);
   const candidate = fenced ? fenced[1] : stripped;
 
@@ -132,6 +139,7 @@ async function complete(engine: MLCEngineInterface, system: string, user: string
     ],
     temperature: 0.1,
     max_tokens: 1024,
+    extra_body: { enable_thinking: false },
   });
   const choice = reply.choices[0];
   return choice?.message?.content ?? "";
@@ -149,6 +157,40 @@ export async function planQuery(engine: MLCEngineInterface, userRequest: string)
   return plan;
 }
 
+function validateVizPlan(plan: Record<string, unknown>): VizPlan {
+  // Backwards tolerance: if the LLM forgets `kind` but emits `chart`, assume chart.
+  if (typeof plan.kind !== "string" && plan.chart) {
+    plan.kind = "chart";
+  }
+  if (typeof plan.summary !== "string") plan.summary = "";
+
+  switch (plan.kind) {
+    case "chart": {
+      const chart = plan.chart as ChartSpec | undefined;
+      if (!chart || !Array.isArray(chart.labels) || !Array.isArray(chart.datasets)) {
+        throw new Error("Invalid chart spec.");
+      }
+      return plan as VizPlan;
+    }
+    case "table": {
+      if (!Array.isArray(plan.columns) || !Array.isArray(plan.rows)) {
+        throw new Error("Invalid table spec.");
+      }
+      return plan as VizPlan;
+    }
+    case "kpi": {
+      if (plan.value === undefined || typeof plan.label !== "string") {
+        throw new Error("Invalid kpi spec.");
+      }
+      return plan as VizPlan;
+    }
+    case "text":
+      return plan as VizPlan;
+    default:
+      throw new Error(`Unknown visualization kind: ${String(plan.kind)}`);
+  }
+}
+
 export async function planVisualization(
   engine: MLCEngineInterface,
   userRequest: string,
@@ -156,10 +198,11 @@ export async function planVisualization(
 ): Promise<VizPlan> {
   const raw = await complete(engine, SYSTEM_PROMPT_VIZ, buildVizUserMessage(userRequest, data));
   console.debug("[ergo-proxy] planVisualization raw reply:", raw);
-  const plan = extractJson<VizPlan>(raw, "planVisualization");
-  if (!plan.chart || !Array.isArray(plan.chart.labels) || !Array.isArray(plan.chart.datasets)) {
-    console.warn("[ergo-proxy] planVisualization: invalid chart spec", plan);
-    throw new Error("LLM returned an invalid chart spec.");
+  const plan = extractJson<Record<string, unknown>>(raw, "planVisualization");
+  try {
+    return validateVizPlan(plan);
+  } catch (err) {
+    console.warn("[ergo-proxy] planVisualization: validation failed", plan);
+    throw err;
   }
-  return plan;
 }

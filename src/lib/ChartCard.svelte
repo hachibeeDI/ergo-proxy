@@ -1,19 +1,19 @@
 <script lang="ts">
   import { renderChart } from "../chart";
-  import type { VizPlan } from "../llm/client";
+  import type { ChartSpec } from "../llm/client";
 
-  type Props = { viz: VizPlan | null };
-  let { viz }: Props = $props();
+  type Props = { chart: ChartSpec; summary: string };
+  let { chart, summary }: Props = $props();
 
   let canvas: HTMLCanvasElement | undefined = $state();
 
   $effect(() => {
-    if (viz && canvas) renderChart(canvas, viz);
+    if (canvas) renderChart(canvas, chart);
   });
 </script>
 
 <div class="card chart-card">
-  <h2>可視化</h2>
+  <h2>可視化 (chart)</h2>
   <canvas id="chart" bind:this={canvas}></canvas>
-  <pre id="chart-summary">{viz?.summary ?? ""}</pre>
+  <pre id="chart-summary">{summary}</pre>
 </div>

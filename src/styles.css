@@ -162,6 +162,71 @@ button:disabled, input:disabled, select:disabled { opacity: 0.5; cursor: not-all
   color: var(--text);
 }
 
+.empty-card .muted {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.table-card .table-scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+
+.table-card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.table-card th, .table-card td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.table-card th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.table-card td.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-card tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
+
+.kpi-card { display: flex; flex-direction: column; }
+.kpi-card .value {
+  font-size: 2.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin: 0.25rem 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+.kpi-card .meta { display: flex; align-items: baseline; gap: 0.6rem; }
+.kpi-card .label { color: var(--muted); font-size: 0.9rem; }
+.kpi-card .delta { font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+.kpi-card .delta.up { color: #9be19b; }
+.kpi-card .delta.down { color: #ff7a7a; }
+.kpi-card .delta.flat { color: var(--muted); }
+
+.text-card .summary,
+.kpi-card .summary,
+.table-card .summary {
+  margin: 0.75rem 0 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
 .cache-status {
   display: flex;
   align-items: center;
