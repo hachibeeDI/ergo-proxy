@@ -7,15 +7,26 @@ ${SCHEMA_SDL}
 \`\`\`
 
 Reply with ONLY this JSON object — no prose, no markdown fences, no <think> blocks:
-{"query": "<GraphQL query string starting with 'query { ... }'>", "rationale": "<one short Japanese sentence>"}
+{"query": "<GraphQL query string starting with 'query { ... }'>", "rationale": "<one short Japanese sentence>", "skipTransform": <true|false>}
+
+skipTransform: set true ONLY when the GraphQL query alone returns rows that already answer the question (no aggregation, derivation, sort, filter, or reduce needed downstream). Set false when downstream transformations like reduce / groupBy / addField / filter are required. When unsure, return false.
 
 Examples:
 
 User: "2025年の月別売上"
-Reply: {"query": "query { salesByMonth(year: 2025) { month revenue units } }", "rationale": "2025年の月別売上を取得します。"}
+Reply: {"query": "query { salesByMonth(year: 2025) { month revenue units } }", "rationale": "2025年の月別売上を取得します。", "skipTransform": true}
 
 User: "2023 と 2024 のカテゴリ別売上を比較したい"
-Reply: {"query": "query { salesByCategoryAcrossYears(years: [2023, 2024]) { year category revenue } }", "rationale": "複数年比較のためAcrossYearsを使用します。"}
+Reply: {"query": "query { salesByCategoryAcrossYears(years: [2023, 2024]) { year category revenue } }", "rationale": "複数年比較のためAcrossYearsを使用します。", "skipTransform": true}
+
+User: "売上トップ3商品"
+Reply: {"query": "query { topProducts(by: \"revenue\", limit: 3) { id name category price } }", "rationale": "上位3件をresolverで取得します。", "skipTransform": true}
+
+User: "上半期と下半期で売上を比較したい"
+Reply: {"query": "query { salesByMonth(year: 2025) { month revenue } }", "rationale": "月次売上を取得し後段で半期に集計します。", "skipTransform": false}
+
+User: "年間売上の合計は？"
+Reply: {"query": "query { salesByMonth(year: 2025) { revenue } }", "rationale": "月次売上を合計するため取得します。", "skipTransform": false}
 
 Hard rules:
 - Your reply MUST start with the character '{' and contain ONLY one JSON object.

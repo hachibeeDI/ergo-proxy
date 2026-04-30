@@ -13,6 +13,7 @@
     planQuery,
     planTransform,
     planVisualization,
+    type TransformPlan,
     type VizPlan,
   } from "./llm/client";
   import Controls from "./lib/Controls.svelte";
@@ -84,20 +85,28 @@
       }
       pushMessage("system", `← ${JSON.stringify(result.data).slice(0, 200)}`);
 
-      setStatus("LLM が集計プランを生成中…");
-      const transformIdx = pushMessage("query", "", true);
-      const transformPlan = await planTransform(engine, userText, plan.query, (acc) => {
-        updateMessage(transformIdx, acc, true);
-      });
-      updateMessage(
-        transformIdx,
-        `# ${transformPlan.rationale}\n${JSON.stringify(transformPlan.ops)}`,
-        false,
-      );
+      let transformPlan: TransformPlan;
+      let transformed: unknown;
+      if (plan.skipTransform) {
+        pushMessage("system", "↻ planTransform skipped (query already answers as-is)");
+        transformPlan = { source: "", ops: [], rationale: "クエリが整形済のためスキップ" };
+        transformed = result.data;
+      } else {
+        setStatus("LLM が集計プランを生成中…");
+        const transformIdx = pushMessage("query", "", true);
+        transformPlan = await planTransform(engine, userText, plan.query, (acc) => {
+          updateMessage(transformIdx, acc, true);
+        });
+        updateMessage(
+          transformIdx,
+          `# ${transformPlan.rationale}\n${JSON.stringify(transformPlan.ops)}`,
+          false,
+        );
 
-      const transformed = applyTransform(result.data, transformPlan);
-      if (transformPlan.ops.length > 0) {
-        pushMessage("system", `↻ ${JSON.stringify(transformed).slice(0, 200)}`);
+        transformed = applyTransform(result.data, transformPlan);
+        if (transformPlan.ops.length > 0) {
+          pushMessage("system", `↻ ${JSON.stringify(transformed).slice(0, 200)}`);
+        }
       }
 
       setStatus("LLM が可視化を計画中…");

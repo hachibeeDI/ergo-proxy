@@ -18,7 +18,7 @@
 📦 graphql-js (インメモリのモックデータ)
      │
      ▼
-🧠 LLM (planTransform)        ── filter / sort / groupBy / addField (halfYear, quarter, ...) / reduce の DSL を生成 (データは見せない)
+🧠 LLM (planTransform)        ── filter / sort / groupBy / addField (halfYear, quarter, ...) / reduce の DSL を生成 (データは見せない、planQuery が skipTransform=true を返したときはバイパス)
      │
      ▼
 🛠 applyTransform              ── クライアント側で DSL を適用

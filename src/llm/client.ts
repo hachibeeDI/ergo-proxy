@@ -36,6 +36,7 @@ export type ProgressHandler = (report: InitProgressReport) => void;
 export type QueryPlan = {
   query: string;
   rationale: string;
+  skipTransform?: boolean;
 };
 
 export type ChartSpec = {
@@ -215,6 +216,7 @@ export async function planQuery(
     throw new Error("LLM did not return a 'query' string.");
   }
   if (typeof plan.rationale !== "string") plan.rationale = "";
+  if (typeof plan.skipTransform !== "boolean") plan.skipTransform = false;
   return plan;
 }
 
