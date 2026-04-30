@@ -169,6 +169,12 @@ const root = {
   salesByMonth: ({ year }: { year: number }) => MONTHLY_BY_YEAR[year] ?? [],
   salesByCategory: ({ year }: { year: number }) => BY_CATEGORY_BY_YEAR[year] ?? [],
   salesByRegion: ({ year }: { year: number }) => BY_REGION_BY_YEAR[year] ?? [],
+  salesByMonthAcrossYears: ({ years }: { years: number[] }) =>
+    years.flatMap((y) => (MONTHLY_BY_YEAR[y] ?? []).map((r) => ({ year: y, ...r }))),
+  salesByCategoryAcrossYears: ({ years }: { years: number[] }) =>
+    years.flatMap((y) => (BY_CATEGORY_BY_YEAR[y] ?? []).map((r) => ({ year: y, ...r }))),
+  salesByRegionAcrossYears: ({ years }: { years: number[] }) =>
+    years.flatMap((y) => (BY_REGION_BY_YEAR[y] ?? []).map((r) => ({ year: y, ...r }))),
 };
 
 export type GraphQLResult = {

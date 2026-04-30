@@ -68,8 +68,13 @@ type Query {
   salesByMonth(year: Int!): [SalesByMonth!]!
   salesByCategory(year: Int!): [SalesByCategory!]!
   salesByRegion(year: Int!): [SalesByRegion!]!
+  salesByMonthAcrossYears(years: [Int!]!): [MonthSalesAcrossYears!]!
+  salesByCategoryAcrossYears(years: [Int!]!): [CategorySalesAcrossYears!]!
+  salesByRegionAcrossYears(years: [Int!]!): [RegionSalesAcrossYears!]!
 }
 ```
+
+`*AcrossYears` 系は複数年比較用のリゾルバで、各行に `year` フィールドが付いた flat な配列を返します (例: `[{year, category, revenue}, ...]`)。「2023 と 2024 のカテゴリ別」のような cross-year 質問は LLM 側で field alias を組み立てる必要がなくなり、resolver 側で確定的に処理されます。
 
 データは 2023 / 2024 / 2025 (完全な 12 ヶ月分) と 2026 (1〜4 月の部分データ) を用意。年を指定しないと LLM プロンプト側で 2025 がデフォルトになり、「今年」→ 2026 / 「去年」→ 2025 / 「一昨年」→ 2024 にマッピングされます。
 

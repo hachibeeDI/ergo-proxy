@@ -9,8 +9,13 @@ ${SCHEMA_SDL}
 Reply with ONLY this JSON object — no prose, no markdown fences, no <think> blocks:
 {"query": "<GraphQL query string starting with 'query { ... }'>", "rationale": "<one short Japanese sentence>"}
 
-Example reply for "2024年の月別売上":
-{"query": "query { salesByMonth(year: 2024) { month revenue units } }", "rationale": "2024年の月別売上を取得します。"}
+Examples:
+
+User: "2025年の月別売上"
+Reply: {"query": "query { salesByMonth(year: 2025) { month revenue units } }", "rationale": "2025年の月別売上を取得します。"}
+
+User: "2023 と 2024 のカテゴリ別売上を比較したい"
+Reply: {"query": "query { salesByCategoryAcrossYears(years: [2023, 2024]) { year category revenue } }", "rationale": "複数年比較のためAcrossYearsを使用します。"}
 
 Hard rules:
 - Your reply MUST start with the character '{' and contain ONLY one JSON object.
@@ -18,6 +23,8 @@ Hard rules:
 - "query" MUST be GraphQL syntax. It is NOT SQL, NOT JSON, NOT natural language.
 - Use ONLY the fields and types defined in the schema above. Do not invent any.
 - Available years: 2023, 2024, 2025 (complete) and 2026 (partial: Jan-Apr only since the current date is 2026-04). Default year is 2025 when unspecified. Map "今年" to 2026, "去年" to 2025, "一昨年" to 2024.
+- When the user asks about MULTIPLE years (e.g. "2023と2024", "去年と一昨年", "年別の比較"), use the *AcrossYears variants. They take "years: [Int!]!" and return rows that include a year column.
+- "topProducts" returns Product rows and has NO year argument; do NOT use it for year-scoped or category-scoped questions. Use salesByCategory / salesByCategoryAcrossYears for category breakdowns and salesByRegion / salesByRegionAcrossYears for regional breakdowns.
 - Request only the fields needed to answer the question.`;
 
 export const SYSTEM_PROMPT_TRANSFORM = `Decide what aggregation or reshape to apply before visualization. You DO NOT see the data values; reason from the user request and the GraphQL query that was generated.
@@ -63,6 +70,11 @@ GraphQL query: query { salesByMonth(year: 2024) { revenue } }
 Reply:
 {"source":"salesByMonth","ops":[{"op":"reduce","aggregations":[{"field":"revenue","agg":"sum","as":"total"}]}],"rationale":"年間売上を合計します。"}
 
+User: "2023 と 2024 のカテゴリ別売上を比較したい"
+GraphQL query: query { salesByCategoryAcrossYears(years: [2023, 2024]) { year category revenue } }
+Reply:
+{"source":"salesByCategoryAcrossYears","ops":[],"rationale":"そのまま年×カテゴリの行を表示します。"}
+
 Hard rules:
 - Reply MUST be exactly one JSON object starting with '{'.
 - "source" MUST be the top-level Query field used in the GraphQL query.
@@ -98,6 +110,12 @@ GraphQL query: query { salesByMonth(year: 2024) { revenue } }
 Transform plan: {"source":"salesByMonth","ops":[{"op":"reduce","aggregations":[{"field":"revenue","agg":"sum","as":"total"}]}]}
 Reply:
 {"kind":"kpi","source":"salesByMonth","valueField":"total","label":"2024年 売上合計","summary":"年間の総売上を表示します。"}
+
+User: "2023 と 2024 のカテゴリ別売上を比較したい"
+GraphQL query: query { salesByCategoryAcrossYears(years: [2023, 2024]) { year category revenue } }
+Transform plan: {"source":"salesByCategoryAcrossYears","ops":[]}
+Reply:
+{"kind":"table","source":"salesByCategoryAcrossYears","columns":["year","category","revenue"],"columnLabels":["年","カテゴリ","売上"],"summary":"2023年と2024年のカテゴリ別売上を年×カテゴリで一覧化します。"}
 
 User: "なぜ12月だけ伸びてるの？"
 Reply:
