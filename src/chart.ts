@@ -37,12 +37,16 @@ let current: Chart | null = null;
 
 export function renderChart(canvas: HTMLCanvasElement, spec: ChartSpec): void {
   current?.destroy();
+  // Chart.js mutates the arrays it receives via Object.defineProperty with
+  // `enumerable: false`, which Svelte 5's $state proxies refuse. Hand it
+  // plain copies so it can wire its own array hooks freely.
+  const labels = [...spec.labels];
   const datasets = spec.datasets.map((ds, i) => ({
     label: ds.label,
-    data: ds.data,
+    data: [...ds.data],
     backgroundColor:
       spec.type === "pie" || spec.type === "doughnut"
-        ? spec.labels.map((_, idx) => PALETTE[idx % PALETTE.length])
+        ? labels.map((_, idx) => PALETTE[idx % PALETTE.length])
         : PALETTE[i % PALETTE.length],
     borderColor: PALETTE[i % PALETTE.length],
     borderWidth: 2,
@@ -52,7 +56,7 @@ export function renderChart(canvas: HTMLCanvasElement, spec: ChartSpec): void {
 
   const config: ChartConfiguration = {
     type: spec.type,
-    data: { labels: spec.labels, datasets },
+    data: { labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
