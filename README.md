@@ -60,17 +60,16 @@ type Query {
 
 ## モデル
 
-UI のセレクタから以下のいずれかを選択できます (`src/llm/client.ts` の `MODELS`)。
+`src/llm/client.ts` の `MODELS` で定義しています。現状は Qwen3.5 2B のみをターゲットにしています。
 
-- `gemma-2-2b-it-q4f16_1-MLC` — Gemma 2 2B (デフォルト)
-- `Qwen3-1.7B-q4f16_1-MLC` — Qwen3 1.7B
-- `Qwen3.5-2B-q4f16_1-MLC` — Qwen3.5 2B
+- `Qwen3.5-2B-q4f16_1-MLC` — Qwen3.5 2B (デフォルト)
 
 その他のメモ:
 
 - 初回ロード時に WebLLM が重みをダウンロード・キャッシュします (数百MB〜)。一度ロードしたモデルはモデル ID 単位でキャッシュされます。
-- `temperature: 0.1` / `max_tokens: 512` で JSON 安定性重視。
-- 戻りからは ```json``` フェンスや前後の余計な文字を `extractJson` で剥がしています。
+- `temperature: 0.1` / `max_tokens: 1024` で JSON 安定性重視。
+- 戻りからは ```json``` フェンスや `<think>...</think>` ブロックを `extractJson` で剥がしてからパースしています。
+- プロンプトは GraphQL 構文を明示し、具体例 (`query { salesByMonth(year: 2024) { ... } }`) を 1 つ与える形に揃えています (`src/llm/prompts.ts`)。
 
 ## 開発
 

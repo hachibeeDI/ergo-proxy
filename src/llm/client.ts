@@ -16,8 +16,6 @@ export type ModelOption = {
 };
 
 export const MODELS: readonly ModelOption[] = [
-  { id: "gemma-2-2b-it-q4f16_1-MLC", label: "Gemma 2 2B (q4f16)" },
-  { id: "Qwen3-1.7B-q4f16_1-MLC", label: "Qwen3 1.7B (q4f16)" },
   { id: "Qwen3.5-2B-q4f16_1-MLC", label: "Qwen3.5 2B (q4f16)" },
 ];
 
@@ -56,8 +54,9 @@ export function loadEngine(
 }
 
 function extractJson<T>(raw: string): T {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidate = fenced ? fenced[1] : raw;
+  const stripped = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+  const fenced = stripped.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const candidate = fenced ? fenced[1] : stripped;
   const start = candidate.indexOf("{");
   const end = candidate.lastIndexOf("}");
   if (start === -1 || end === -1 || end < start) {
@@ -74,7 +73,7 @@ async function complete(engine: MLCEngineInterface, system: string, user: string
       { role: "user", content: user },
     ],
     temperature: 0.1,
-    max_tokens: 512,
+    max_tokens: 1024,
   });
   const choice = reply.choices[0];
   return choice?.message?.content ?? "";

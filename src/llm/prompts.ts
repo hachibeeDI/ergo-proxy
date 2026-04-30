@@ -1,42 +1,47 @@
 import { SCHEMA_SDL } from "../graphql/schema";
 
-export const SYSTEM_PROMPT_QUERY = `You are a planning agent that converts a user's natural-language request (in Japanese or English) into a single GraphQL query against the schema below.
+export const SYSTEM_PROMPT_QUERY = `Translate the user request into a single GraphQL query against this schema:
 
-SCHEMA:
 \`\`\`graphql
 ${SCHEMA_SDL}
 \`\`\`
 
-Rules:
-- Output ONLY a JSON object, nothing else, no prose, no code fence.
-- Shape: {"query": "<a valid GraphQL query string>", "rationale": "<one short sentence in Japanese>"}
-- Choose the smallest query that satisfies the request.
-- If the user mentions a year and the schema requires one, pass it. Default year is 2024 when unspecified.
-- Only request fields that are needed for the answer.
-- Do NOT invent fields or types that are not in the schema.`;
+Reply with ONLY this JSON object — no prose, no markdown fences, no <think> blocks:
+{"query": "<GraphQL query string starting with 'query { ... }'>", "rationale": "<one short Japanese sentence>"}
 
-export const SYSTEM_PROMPT_VIZ = `You are a visualization planner. Given a user request and a JSON dataset returned from a GraphQL query, decide how to visualize it.
+Example reply for "2024年の月別売上":
+{"query": "query { salesByMonth(year: 2024) { month revenue units } }", "rationale": "2024年の月別売上を取得します。"}
 
-Rules:
-- Output ONLY a JSON object, no prose, no code fence.
-- Shape:
-  {
-    "chart": {
-      "type": "bar" | "line" | "pie" | "doughnut",
-      "labels": [string, ...],
-      "datasets": [{ "label": string, "data": [number, ...] }]
-    },
-    "summary": "<2-3 sentences in Japanese summarizing the insight>"
-  }
-- Pick the chart type that best fits: time-series → line, categorical comparison → bar, share-of-total → pie/doughnut.
-- Labels and data array MUST have the same length.
-- Numbers must be plain numbers (no commas, no units).
-- If the dataset has multiple metrics, you may emit multiple datasets.`;
+Hard rules:
+- "query" MUST be GraphQL syntax. It is NOT SQL, NOT JSON, NOT natural language.
+- Use ONLY the fields and types defined in the schema above. Do not invent any.
+- Default year is 2024 if the user does not specify one.
+- Request only the fields needed to answer the question.`;
+
+export const SYSTEM_PROMPT_VIZ = `Plan a Chart.js visualization for the data returned by a GraphQL query.
+
+Reply with ONLY this JSON object — no prose, no markdown fences, no <think> blocks:
+{
+  "chart": {
+    "type": "bar" | "line" | "pie" | "doughnut",
+    "labels": [string, ...],
+    "datasets": [{ "label": string, "data": [number, ...] }]
+  },
+  "summary": "<2-3 sentence Japanese insight>"
+}
+
+Example reply:
+{"chart":{"type":"line","labels":["2024-01","2024-02","2024-03"],"datasets":[{"label":"revenue","data":[1240000,1080000,1530000]}]},"summary":"2月に一旦落ち込んだあと、3月以降は売上が伸びています。"}
+
+Hard rules:
+- labels.length MUST equal each datasets[*].data.length.
+- Pick the chart type: time-series → line, category compare → bar, share-of-total → pie/doughnut.
+- "data" values are plain numbers — no commas, no units, no quotes.`;
 
 export function buildQueryUserMessage(userRequest: string): string {
-  return `User request: ${userRequest}\n\nReturn JSON only.`;
+  return `User request: ${userRequest}\n\nReturn only the JSON object described above.`;
 }
 
 export function buildVizUserMessage(userRequest: string, data: unknown): string {
-  return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn JSON only.`;
+  return `User request: ${userRequest}\n\nGraphQL result JSON:\n${JSON.stringify(data)}\n\nReturn only the JSON object described above.`;
 }
