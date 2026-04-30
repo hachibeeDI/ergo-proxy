@@ -1,5 +1,7 @@
 import {
   CreateWebWorkerMLCEngine,
+  deleteModelAllInfoInCache,
+  hasModelInCache,
   type InitProgressReport,
   type MLCEngineInterface,
 } from "@mlc-ai/web-llm";
@@ -51,6 +53,14 @@ export function loadEngine(
   });
   engineCache.set(modelId, promise);
   return promise;
+}
+
+export function isModelCached(modelId: string): Promise<boolean> {
+  return hasModelInCache(modelId);
+}
+
+export function clearModelCache(modelId: string): Promise<void> {
+  return deleteModelAllInfoInCache(modelId);
 }
 
 function extractJson<T>(raw: string): T {

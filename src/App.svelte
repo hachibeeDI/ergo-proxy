@@ -5,6 +5,8 @@
   import {
     DEFAULT_MODEL_ID,
     MODELS,
+    clearModelCache,
+    isModelCached,
     loadEngine,
     planQuery,
     planVisualization,
@@ -14,6 +16,7 @@
   import Controls from "./lib/Controls.svelte";
   import Messages, { type Message, type Role } from "./lib/Messages.svelte";
   import ChartCard from "./lib/ChartCard.svelte";
+  import CacheStatus from "./lib/CacheStatus.svelte";
 
   type StatusKind = "" | "ready" | "error";
 
@@ -26,6 +29,7 @@
   let viz = $state<VizPlan | null>(null);
   let recording = $state(false);
   let selectedModel = $state(DEFAULT_MODEL_ID);
+  let cached = $state<boolean | null>(null);
 
   let speechSession: SpeechSession | null = null;
   const speechSupported = isSpeechSupported();
@@ -33,6 +37,17 @@
   const ready = $derived(engine !== null && !busy);
   const canLoad = $derived(engine === null && !busy);
   const modelLocked = $derived(engine !== null || busy);
+  const selectedLabel = $derived(
+    MODELS.find((m) => m.id === selectedModel)?.label ?? selectedModel,
+  );
+
+  $effect(() => {
+    const modelId = selectedModel;
+    cached = null;
+    void isModelCached(modelId).then((result) => {
+      if (modelId === selectedModel) cached = result;
+    });
+  });
 
   function pushMessage(role: Role, text: string): void {
     messages = [...messages, { role, text }];
@@ -74,16 +89,32 @@
 
   async function handleLoad(): Promise<void> {
     busy = true;
-    const label = MODELS.find((m) => m.id === selectedModel)?.label ?? selectedModel;
-    setStatus(`${label} を読み込み中…`);
+    setStatus(`${selectedLabel} を読み込み中…`);
     try {
       engine = await loadEngine(selectedModel, (report) => {
         setStatus(`読み込み中: ${report.text}`);
       });
+      cached = true;
       setStatus("モデル準備完了。話すか入力してください。", "ready");
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setStatus(`読み込み失敗: ${message}`, "error");
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function handleClearCache(): Promise<void> {
+    const target = selectedModel;
+    busy = true;
+    setStatus(`${selectedLabel} のキャッシュを削除中…`);
+    try {
+      await clearModelCache(target);
+      if (target === selectedModel) cached = false;
+      setStatus("キャッシュを削除しました。", "ready");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setStatus(`キャッシュ削除に失敗: ${message}`, "error");
     } finally {
       busy = false;
     }
@@ -118,7 +149,7 @@
 <main id="app">
   <header>
     <h1>Ergo Proxy</h1>
-    <p class="tagline">Speak → Gemma decides → GraphQL → Chart</p>
+    <p class="tagline">Speak → LLM decides → GraphQL → Chart</p>
     <div class="status {statusKind}">{status}</div>
   </header>
 
@@ -135,6 +166,8 @@
     onMic={handleMic}
     onSend={handleSend}
   />
+
+  <CacheStatus modelLabel={selectedLabel} {cached} {busy} onClear={handleClearCache} />
 
   <section class="output">
     <Messages {messages} />
