@@ -19,6 +19,8 @@ export type ModelOption = {
 
 export const MODELS: readonly ModelOption[] = [
   { id: "Qwen3.5-2B-q4f16_1-MLC", label: "Qwen3.5 2B (q4f16)" },
+  { id: "Qwen3.5-0.8B-q4f16_1-MLC", label: "Qwen3.5 0.8B (q4f16)" },
+  { id: "Qwen3.5-0.8B-q4f32_1-MLC", label: "Qwen3.5 0.8B (q4f32)" },
 ];
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;

@@ -60,9 +60,11 @@ type Query {
 
 ## モデル
 
-`src/llm/client.ts` の `MODELS` で定義しています。現状は Qwen3.5 2B のみをターゲットにしています。
+`src/llm/client.ts` の `MODELS` で定義しています。Qwen3.5 ファミリーから複数候補を用意しています。
 
-- `Qwen3.5-2B-q4f16_1-MLC` — Qwen3.5 2B (デフォルト)
+- `Qwen3.5-2B-q4f16_1-MLC` — Qwen3.5 2B (デフォルト、JSON 出力安定)
+- `Qwen3.5-0.8B-q4f16_1-MLC` — Qwen3.5 0.8B (最軽量、ロード高速)
+- `Qwen3.5-0.8B-q4f32_1-MLC` — Qwen3.5 0.8B (q4f32 スケール、若干重め)
 
 その他のメモ:
 
